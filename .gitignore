@@ -30,3 +30,4 @@ wp-content/plugins/hello.php
 /scripts/fs-verify
 docs
 AGENTS.md
+.phpunit.result.cache
