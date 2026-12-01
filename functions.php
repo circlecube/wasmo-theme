@@ -9,6 +9,7 @@ require_once get_stylesheet_directory() . '/includes/functions-admin.php';
 require_once get_stylesheet_directory() . '/includes/functions-acf.php';
 require_once get_stylesheet_directory() . '/includes/functions-email.php';
 require_once get_stylesheet_directory() . '/includes/functions-login.php';
+require_once get_stylesheet_directory() . '/includes/functions-reserved-handles.php';
 require_once get_stylesheet_directory() . '/includes/functions-template-tags.php';
 require_once get_stylesheet_directory() . '/includes/functions-directory-filters.php';
 require_once get_stylesheet_directory() . '/includes/functions-theme.php';
