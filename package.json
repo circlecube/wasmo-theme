@@ -30,7 +30,7 @@
     },
     "dependencies": {
         "@wordpress/block-editor": "^20.1.0",
-        "@wordpress/blocks": "^16.1.0",
+        "@wordpress/blocks": "^17.2.0",
         "@wordpress/components": "^45.0.0",
         "@wordpress/data": "^11.2.0",
         "@wordpress/element": "^8.8.0",
