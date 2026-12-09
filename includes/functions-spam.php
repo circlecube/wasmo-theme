@@ -115,6 +115,7 @@ function wasmo_spam_get_user_content_ids( $user_id ) {
 			'no_found_rows'  => true,
 		)
 	);
+
 	$ids = array_merge( $ids, $attachments );
 
 	$photo_id = (int) get_user_meta( $user_id, 'photo', true );
@@ -487,16 +488,16 @@ add_action( 'pre_get_users', 'wasmo_spam_exclude_from_user_queries' );
  *
  * @param string $action  trash|restore|purge|dismiss.
  * @param int    $user_id User ID.
- * @param string $return  Where to go afterwards.
+ * @param string $return_url Where to go afterwards.
  * @return string
  */
-function wasmo_spam_action_url( $action, $user_id, $return = '' ) {
+function wasmo_spam_action_url( $action, $user_id, $return_url = '' ) {
 	$args = array(
 		'action'  => 'wasmo_spam_' . $action,
 		'user_id' => (int) $user_id,
 	);
-	if ( $return ) {
-		$args['return'] = rawurlencode( $return );
+	if ( $return_url ) {
+		$args['return'] = rawurlencode( $return_url );
 	}
 	return wp_nonce_url( add_query_arg( $args, admin_url( 'admin-post.php' ) ), 'wasmo_spam_' . $action . '_' . (int) $user_id );
 }
@@ -526,8 +527,8 @@ function wasmo_spam_verify_admin_request( $action ) {
  * @param array  $args     Extra query args.
  */
 function wasmo_spam_redirect( $fallback, $args = array() ) {
-	$return = isset( $_REQUEST['return'] ) ? esc_url_raw( wp_unslash( $_REQUEST['return'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-	$url    = $return ? $return : $fallback;
+	$return_url = isset( $_REQUEST['return'] ) ? esc_url_raw( wp_unslash( $_REQUEST['return'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	$url        = $return_url ? $return_url : $fallback;
 	wp_safe_redirect( add_query_arg( $args, $url ) );
 	exit;
 }
@@ -599,10 +600,10 @@ function wasmo_spam_report_rules() {
 	return apply_filters(
 		'wasmo_spam_report_rules',
 		array(
-			'min_account_age_days' => 7,  // Reporter's account must be at least this old.
+			'min_account_age_days'  => 7,    // Reporter's account must be at least this old.
 			'require_saved_profile' => true, // Reporter must have saved their own profile at least once.
-			'max_reports_per_day'  => 3,  // Per reporter.
-			'email_threshold'      => 3,  // Email again when a profile reaches this many reports.
+			'max_reports_per_day'   => 3,    // Per reporter.
+			'email_threshold'       => 3,    // Email again when a profile reaches this many reports.
 		)
 	);
 }
@@ -862,8 +863,8 @@ add_action( 'admin_menu', 'wasmo_spam_register_admin_page' );
  * Render the admin page.
  */
 function wasmo_spam_render_admin_page() {
-	$return  = admin_url( 'users.php?page=wasmo-spam' );
-	$trashed = get_users(
+	$return_url = admin_url( 'users.php?page=wasmo-spam' );
+	$trashed    = get_users(
 		array(
 			'meta_key'           => 'wasmo_spam', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 			'orderby'            => 'meta_value_num',
@@ -871,12 +872,12 @@ function wasmo_spam_render_admin_page() {
 			'wasmo_include_spam' => true,
 		)
 	);
-	$flagged = get_users(
+	$flagged    = get_users(
 		array(
 			'meta_key' => 'wasmo_spam_flags', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 		)
 	);
-	$notice  = isset( $_GET['wasmo_spam_notice'] ) ? sanitize_key( $_GET['wasmo_spam_notice'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$notice     = isset( $_GET['wasmo_spam_notice'] ) ? sanitize_key( $_GET['wasmo_spam_notice'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	?>
 	<div class="wrap">
 		<h1>Spam Trash</h1>
@@ -886,10 +887,10 @@ function wasmo_spam_render_admin_page() {
 		<p>Profiles trashed as spam are hidden, can't log in, and have their uploads trashed. They are permanently deleted after <?php echo esc_html( WASMO_SPAM_PURGE_DAYS ); ?> days.</p>
 
 		<h2>Reported by members (<?php echo esc_html( count( $flagged ) ); ?>)</h2>
-		<?php wasmo_spam_admin_table( $flagged, 'flagged', $return ); ?>
+		<?php wasmo_spam_admin_table( $flagged, 'flagged', $return_url ); ?>
 
 		<h2>In spam trash (<?php echo esc_html( count( $trashed ) ); ?>)</h2>
-		<?php wasmo_spam_admin_table( $trashed, 'trashed', $return ); ?>
+		<?php wasmo_spam_admin_table( $trashed, 'trashed', $return_url ); ?>
 	</div>
 	<?php
 }
@@ -899,9 +900,9 @@ function wasmo_spam_render_admin_page() {
  *
  * @param WP_User[] $users  Users.
  * @param string    $type   flagged|trashed.
- * @param string    $return Return URL.
+ * @param string    $return_url Return URL.
  */
-function wasmo_spam_admin_table( $users, $type, $return ) {
+function wasmo_spam_admin_table( $users, $type, $return_url ) {
 	if ( empty( $users ) ) {
 		echo '<p><em>None.</em></p>';
 		return;
@@ -938,11 +939,11 @@ function wasmo_spam_admin_table( $users, $type, $return ) {
 				</td>
 				<td>
 					<?php if ( 'trashed' === $type ) { ?>
-						<a class="button" href="<?php echo esc_url( wasmo_spam_action_url( 'restore', $user->ID, $return ) ); ?>">Restore</a>
+						<a class="button" href="<?php echo esc_url( wasmo_spam_action_url( 'restore', $user->ID, $return_url ) ); ?>">Restore</a>
 						<a class="button button-link-delete" href="<?php echo esc_url( wasmo_spam_action_url( 'purge', $user->ID ) ); ?>" onclick="return confirm('Permanently delete this user and all their uploads?');">Delete permanently</a>
 					<?php } else { ?>
-						<a class="button button-link-delete" href="<?php echo esc_url( wasmo_spam_action_url( 'trash', $user->ID, $return ) ); ?>" onclick="return confirm('Trash this profile as spam?');">Trash as spam</a>
-						<a class="button" href="<?php echo esc_url( wasmo_spam_action_url( 'dismiss', $user->ID, $return ) ); ?>">Dismiss</a>
+						<a class="button button-link-delete" href="<?php echo esc_url( wasmo_spam_action_url( 'trash', $user->ID, $return_url ) ); ?>" onclick="return confirm('Trash this profile as spam?');">Trash as spam</a>
+						<a class="button" href="<?php echo esc_url( wasmo_spam_action_url( 'dismiss', $user->ID, $return_url ) ); ?>">Dismiss</a>
 					<?php } ?>
 				</td>
 			</tr>
@@ -963,11 +964,11 @@ function wasmo_spam_user_row_actions( $actions, $user ) {
 	if ( ! wasmo_can_moderate_spam() || wasmo_user_is_spam_protected( $user->ID ) ) {
 		return $actions;
 	}
-	$return = admin_url( 'users.php' );
+	$return_url = admin_url( 'users.php' );
 	if ( wasmo_is_spam_user( $user->ID ) ) {
-		$actions['wasmo_spam'] = '<a href="' . esc_url( wasmo_spam_action_url( 'restore', $user->ID, $return ) ) . '">Restore from spam</a>';
+		$actions['wasmo_spam'] = '<a href="' . esc_url( wasmo_spam_action_url( 'restore', $user->ID, $return_url ) ) . '">Restore from spam</a>';
 	} else {
-		$actions['wasmo_spam'] = '<a class="submitdelete" href="' . esc_url( wasmo_spam_action_url( 'trash', $user->ID, $return ) ) . '" onclick="return confirm(\'Trash this profile as spam?\');">Trash as spam</a>';
+		$actions['wasmo_spam'] = '<a class="submitdelete" href="' . esc_url( wasmo_spam_action_url( 'trash', $user->ID, $return_url ) ) . '" onclick="return confirm(\'Trash this profile as spam?\');">Trash as spam</a>';
 	}
 	return $actions;
 }
