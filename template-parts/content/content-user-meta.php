@@ -92,5 +92,6 @@ if ( current_user_can( 'manage_options' ) ) {
 		</dd>
 	</span>
 	</dl>
+	<?php wasmo_spam_render_admin_controls( $userid ); ?>
 </div>
 <?php } // end admin check ?>

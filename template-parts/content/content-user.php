@@ -9,6 +9,7 @@ $curauth = ( get_query_var( 'author_name' ) ) ? get_user_by( 'slug', get_query_v
 
 <?php set_query_var( 'curauth', $curauth ); ?>
 <?php set_query_var( 'userid', $userid ); ?>
+<?php wasmo_spam_render_profile_notice( $userid ); ?>
 <?php get_template_part( 'template-parts/content/content', 'user-header' ); ?>
 
 <?php
@@ -268,6 +269,8 @@ get_template_part( 'template-parts/content/content', 'user-comments' );
 			<a class="wp-block-button__link wp-element-button" href="<?php echo esc_url( wasmo_get_random_profile_url() ); ?>" style="border-radius:100px">Random Story</a>
 		</div>
 	</div>
+
+	<?php wasmo_spam_render_report_form( $userid ); ?>
 
 	<?php set_query_var( 'curauth', $curauth ); ?>
 	<?php get_template_part( 'template-parts/content/content', 'user-meta' ); ?>
