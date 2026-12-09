@@ -257,6 +257,64 @@ div.lwa-modal-overlay div.lwa-modal-popup a.lwa-close-modal {
 	padding: 0 0.25rem 1rem;
 }
 
+/* spam moderation */
+.wasmo-spam-admin {
+	border-top: 1px solid var(--color-gray-2);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+	margin: 1rem 0;
+	padding-top: 1rem;
+}
+
+.wasmo-spam-admin p {
+	flex-basis: 100%;
+	font-size: medium;
+	margin: 0;
+}
+
+.wasmo-spam-button {
+	background-color: var(--color-gray-0);
+	border: 1px solid var(--color-gray-2);
+	border-radius: 100px;
+	font-size: medium;
+	padding: 0.35rem 1rem;
+	text-decoration: none;
+}
+
+.wasmo-spam-button.is-danger {
+	background-color: #b32d2e;
+	border-color: #b32d2e;
+	color: #fff;
+}
+
+.wasmo-spam-notice {
+	background-color: var(--color-gray-1);
+	border-left: 4px solid #b32d2e;
+	font-size: medium;
+	margin-bottom: 1rem;
+	padding: 0.75rem 1rem;
+}
+
+.wasmo-spam-report {
+	font-size: small;
+	margin: 1.5rem 0;
+	opacity: 0.8;
+}
+
+.wasmo-spam-report summary {
+	cursor: pointer;
+}
+
+.wasmo-spam-report form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	max-width: 30rem;
+	padding-top: 0.5rem;
+}
+
 .wp-block-gallery.has-nested-images.columns-2 figure.wp-block-image:not(#individual-image) {
 	width: 100%;
 }
