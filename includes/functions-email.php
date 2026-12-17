@@ -82,37 +82,82 @@ function wasmo_build_side_by_side_diff_html( $old_text, $new_text ) {
 	$old_tokens = preg_split( '/(\s+)/', trim( $old_text ), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
 	$new_tokens = preg_split( '/(\s+)/', trim( $new_text ), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
 
-	$m = count( $old_tokens );
-	$n = count( $new_tokens );
+	$total_old = count( $old_tokens );
+	$total_new = count( $new_tokens );
 
-	// LCS DP table — O(m*n); profile texts are short enough for this to be fast.
-	$dp = array_fill( 0, $m + 1, array_fill( 0, $n + 1, 0 ) );
-	for ( $i = 1; $i <= $m; $i++ ) {
-		for ( $j = 1; $j <= $n; $j++ ) {
-			$dp[ $i ][ $j ] = ( $old_tokens[ $i - 1 ] === $new_tokens[ $j - 1 ] )
-				? $dp[ $i - 1 ][ $j - 1 ] + 1
-				: max( $dp[ $i - 1 ][ $j ], $dp[ $i ][ $j - 1 ] );
-		}
+	// Trim the common prefix and suffix; typical edits touch a small region, so the
+	// expensive LCS only has to run on the changed middle.
+	$prefix = 0;
+	while ( $prefix < $total_old && $prefix < $total_new && $old_tokens[ $prefix ] === $new_tokens[ $prefix ] ) {
+		++$prefix;
+	}
+	$suffix = 0;
+	while (
+		$suffix < $total_old - $prefix && $suffix < $total_new - $prefix
+		&& $old_tokens[ $total_old - 1 - $suffix ] === $new_tokens[ $total_new - 1 - $suffix ]
+	) {
+		++$suffix;
 	}
 
-	// Backtrack to produce the diff sequence (collected in reverse, then flipped).
+	$prefix_tokens = array_slice( $old_tokens, 0, $prefix );
+	$suffix_tokens = $suffix ? array_slice( $old_tokens, $total_old - $suffix ) : array();
+	$old_mid       = array_slice( $old_tokens, $prefix, $total_old - $prefix - $suffix );
+	$new_mid       = array_slice( $new_tokens, $prefix, $total_new - $prefix - $suffix );
+
+	$m = count( $old_mid );
+	$n = count( $new_mid );
+
 	$diff = array();
-	$i    = $m;
-	$j    = $n;
-	while ( $i > 0 || $j > 0 ) {
-		if ( $i > 0 && $j > 0 && $old_tokens[ $i - 1 ] === $new_tokens[ $j - 1 ] ) {
-			$diff[] = array( '=', $old_tokens[ $i - 1 ] );
-			--$i;
-			--$j;
-		} elseif ( $j > 0 && ( 0 === $i || $dp[ $i ][ $j - 1 ] >= $dp[ $i - 1 ][ $j ] ) ) {
-			$diff[] = array( '+', $new_tokens[ $j - 1 ] );
-			--$j;
-		} else {
-			$diff[] = array( '-', $old_tokens[ $i - 1 ] );
-			--$i;
-		}
+	foreach ( $prefix_tokens as $token ) {
+		$diff[] = array( '=', $token );
 	}
-	$diff = array_reverse( $diff );
+
+	// The LCS table is O(m*n) memory. Above this cell budget (~100 MB+), skip it and show the
+	// whole changed region as one removal and one addition. This prevents memory exhaustion
+	// fatals on long profiles (previously caused "critical error" after the save succeeded).
+	$max_cells = 1500000;
+
+	if ( 0 === $m || 0 === $n || ( $m * $n ) > $max_cells ) {
+		foreach ( $old_mid as $token ) {
+			$diff[] = array( '-', $token );
+		}
+		foreach ( $new_mid as $token ) {
+			$diff[] = array( '+', $token );
+		}
+	} else {
+		$dp = array_fill( 0, $m + 1, array_fill( 0, $n + 1, 0 ) );
+		for ( $i = 1; $i <= $m; $i++ ) {
+			for ( $j = 1; $j <= $n; $j++ ) {
+				$dp[ $i ][ $j ] = ( $old_mid[ $i - 1 ] === $new_mid[ $j - 1 ] )
+					? $dp[ $i - 1 ][ $j - 1 ] + 1
+					: max( $dp[ $i - 1 ][ $j ], $dp[ $i ][ $j - 1 ] );
+			}
+		}
+
+		// Backtrack to produce the diff sequence (collected in reverse, then flipped).
+		$mid = array();
+		$i   = $m;
+		$j   = $n;
+		while ( $i > 0 || $j > 0 ) {
+			if ( $i > 0 && $j > 0 && $old_mid[ $i - 1 ] === $new_mid[ $j - 1 ] ) {
+				$mid[] = array( '=', $old_mid[ $i - 1 ] );
+				--$i;
+				--$j;
+			} elseif ( $j > 0 && ( 0 === $i || $dp[ $i ][ $j - 1 ] >= $dp[ $i - 1 ][ $j ] ) ) {
+				$mid[] = array( '+', $new_mid[ $j - 1 ] );
+				--$j;
+			} else {
+				$mid[] = array( '-', $old_mid[ $i - 1 ] );
+				--$i;
+			}
+		}
+		unset( $dp );
+		$diff = array_merge( $diff, array_reverse( $mid ) );
+	}
+
+	foreach ( $suffix_tokens as $token ) {
+		$diff[] = array( '=', $token );
+	}
 
 	// Build the before (left) and after (right) column HTML from the same diff.
 	$left  = '';
