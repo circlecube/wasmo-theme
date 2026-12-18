@@ -1031,6 +1031,10 @@ function wasmo_get_single_saint_export_data( $saint_id ) {
 		'became_president_date'      => get_field( 'became_president_date', $saint_id ) ?: null,
 		'education'                  => get_field( 'education', $saint_id ) ?: null,
 		'mission'                    => get_field( 'mission', $saint_id ) ?: null,
+		'mission_status'             => get_field( 'mission_status', $saint_id ) ?: null,
+		'mission_note'               => get_field( 'mission_note', $saint_id ) ?: null,
+		'mission_source'             => get_field( 'mission_source', $saint_id ) ?: null,
+		'missions'                   => get_field( 'missions', $saint_id ) ?: null,
 		'profession'                 => get_field( 'profession', $saint_id ) ?: null,
 		'military'                   => get_field( 'military', $saint_id ) ?: null,
 		'polygamist'                 => (bool) get_field( 'polygamist', $saint_id ),
@@ -1353,6 +1357,10 @@ function wasmo_get_all_leaders_export_data() {
 			'became_president_date'      => get_field( 'became_president_date', $leader_id ) ?: null,
 			'education'                  => get_field( 'education', $leader_id ) ?: null,
 			'mission'                    => get_field( 'mission', $leader_id ) ?: null,
+			'mission_status'             => get_field( 'mission_status', $leader_id ) ?: null,
+			'mission_note'               => get_field( 'mission_note', $leader_id ) ?: null,
+			'mission_source'             => get_field( 'mission_source', $leader_id ) ?: null,
+			'missions'                   => get_field( 'missions', $leader_id ) ?: null,
 			'profession'                 => get_field( 'profession', $leader_id ) ?: null,
 			'military'                   => get_field( 'military', $leader_id ) ?: null,
 			'polygamist'                 => (bool) get_field( 'polygamist', $leader_id ),
@@ -1481,6 +1489,31 @@ function wasmo_import_single_leader_full( $data, $update_existing = false, $impo
 		if ( isset( $data[ $field ] ) && $data[ $field ] !== null ) {
 			update_field( $field, sanitize_text_field( $data[ $field ] ), $post_id );
 		}
+	}
+
+	// Structured mission data.
+	if ( ! empty( $data['mission_status'] ) && in_array( $data['mission_status'], array( 'served', 'did_not_serve' ), true ) ) {
+		update_field( 'mission_status', $data['mission_status'], $post_id );
+	}
+	if ( isset( $data['mission_note'] ) && null !== $data['mission_note'] ) {
+		update_field( 'mission_note', sanitize_textarea_field( $data['mission_note'] ), $post_id );
+	}
+	if ( ! empty( $data['mission_source'] ) ) {
+		update_field( 'mission_source', esc_url_raw( $data['mission_source'] ), $post_id );
+	}
+	if ( isset( $data['missions'] ) && is_array( $data['missions'] ) ) {
+		$allowed_types = array( 'proselyting', 'service', 'president', 'other' );
+		$mission_rows  = array();
+		foreach ( $data['missions'] as $m ) {
+			$mission_rows[] = array(
+				'location'   => sanitize_text_field( $m['location'] ?? '' ),
+				'type'       => in_array( $m['type'] ?? '', $allowed_types, true ) ? $m['type'] : 'proselyting',
+				'start_year' => ! empty( $m['start_year'] ) ? (int) $m['start_year'] : '',
+				'end_year'   => ! empty( $m['end_year'] ) ? (int) $m['end_year'] : '',
+				'note'       => sanitize_text_field( $m['note'] ?? '' ),
+			);
+		}
+		update_field( 'missions', $mission_rows, $post_id );
 	}
 
 	// Update gender
