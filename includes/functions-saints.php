@@ -220,6 +220,79 @@ function wasmo_get_saint_age_at_call( $saint_id ) {
 }
 
 /**
+ * Get structured mission data for a saint.
+ *
+ * Returns null when nothing is known (status unset and no legacy text), so
+ * templates can simply skip the section.
+ *
+ * @param int $saint_id The saint post ID.
+ * @return array|null {
+ *     @type string $status   'served', 'did_not_serve', or 'legacy' (free-text only).
+ *     @type array  $missions List of arrays: location, type, type_label, start_year, end_year, age_at_start, note.
+ *     @type string $legacy   Legacy free-text mission (status 'legacy' only).
+ *     @type string $note     Context note.
+ *     @type string $source   Source URL.
+ * }
+ */
+function wasmo_get_saint_missions( $saint_id ) {
+	$status = get_field( 'mission_status', $saint_id );
+	$note   = get_field( 'mission_note', $saint_id );
+	$source = get_field( 'mission_source', $saint_id );
+
+	if ( ! $status ) {
+		$legacy = get_field( 'mission', $saint_id );
+		if ( ! $legacy ) {
+			return null;
+		}
+		return array(
+			'status'   => 'legacy',
+			'missions' => array(),
+			'legacy'   => $legacy,
+			'note'     => $note,
+			'source'   => $source,
+		);
+	}
+
+	$type_labels = array(
+		'proselyting' => 'Proselyting',
+		'service'     => 'Service',
+		'president'   => 'Mission president',
+		'other'       => 'Other',
+	);
+
+	$birthdate  = get_field( 'birthdate', $saint_id );
+	$birth_year = $birthdate ? (int) substr( $birthdate, 0, 4 ) : null;
+	$missions   = array();
+
+	// Rows are shown for 'did_not_serve' too (later mission-president terms, apostolic assignments).
+	$rows = get_field( 'missions', $saint_id );
+	foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+		$start = ! empty( $row['start_year'] ) ? (int) $row['start_year'] : null;
+		$end   = ! empty( $row['end_year'] ) ? (int) $row['end_year'] : null;
+		$type  = ! empty( $row['type'] ) ? $row['type'] : 'proselyting';
+
+		$missions[] = array(
+			'location'     => $row['location'] ?? '',
+			'type'         => $type,
+			'type_label'   => $type_labels[ $type ] ?? '',
+			'start_year'   => $start,
+			'end_year'     => $end,
+			// Year-only precision: age is approximate (+/- 1).
+			'age_at_start' => ( $start && $birth_year ) ? $start - $birth_year : null,
+			'note'         => $row['note'] ?? '',
+		);
+	}
+
+	return array(
+		'status'   => $status,
+		'missions' => $missions,
+		'legacy'   => '',
+		'note'     => $note,
+		'source'   => $source,
+	);
+}
+
+/**
  * Get a president's years as church president
  *
  * @param int $saint_id The saint post ID.

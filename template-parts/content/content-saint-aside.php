@@ -141,12 +141,59 @@ $polygamy_display = $args['polygamy_display'] ?? wasmo_get_polygamy_display( $sa
 			<?php endif; ?>
 
 			<?php
-			// Mission
-			$mission = get_field( 'mission', $saint_id );
-			if ( $mission ) :
+			// Mission (structured; falls back to legacy free text)
+			$mission_data = wasmo_get_saint_missions( $saint_id );
+			if ( $mission_data ) :
 				?>
 				<dt>Mission</dt>
-				<dd><?php echo esc_html( $mission ); ?></dd>
+				<dd class="leader-mission">
+					<?php if ( 'legacy' === $mission_data['status'] ) : ?>
+						<?php echo esc_html( $mission_data['legacy'] ); ?>
+					<?php elseif ( 'did_not_serve' === $mission_data['status'] ) : ?>
+						<strong class="leader-mission-none">Did not serve a full-time mission</strong>
+					<?php elseif ( empty( $mission_data['missions'] ) ) : ?>
+						Served (details unknown)
+					<?php endif; ?>
+					<?php if ( ! empty( $mission_data['missions'] ) ) : ?>
+						<?php if ( 'did_not_serve' === $mission_data['status'] ) : ?>
+							<span class="leader-mission-meta">Later assignments:</span>
+						<?php endif; ?>
+						<ul class="leader-mission-list">
+							<?php foreach ( $mission_data['missions'] as $mission_row ) : ?>
+								<?php
+								$years = '';
+								if ( $mission_row['start_year'] && $mission_row['end_year'] && $mission_row['start_year'] !== $mission_row['end_year'] ) {
+									$years = $mission_row['start_year'] . '–' . $mission_row['end_year'];
+								} elseif ( $mission_row['start_year'] ) {
+									$years = (string) $mission_row['start_year'];
+								}
+								$extras = array_filter(
+									array(
+										'proselyting' !== $mission_row['type'] ? $mission_row['type_label'] : '',
+										$years,
+										null !== $mission_row['age_at_start'] ? 'age ~' . $mission_row['age_at_start'] : '',
+									)
+								);
+								?>
+								<li>
+									<?php echo esc_html( $mission_row['location'] ?: 'Location unknown' ); ?>
+									<?php if ( $extras ) : ?>
+										<span class="leader-mission-meta">(<?php echo esc_html( implode( ', ', $extras ) ); ?>)</span>
+									<?php endif; ?>
+									<?php if ( $mission_row['note'] ) : ?>
+										<span class="leader-mission-note"><?php echo esc_html( $mission_row['note'] ); ?></span>
+									<?php endif; ?>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+					<?php if ( $mission_data['note'] ) : ?>
+						<span class="leader-mission-note"><?php echo esc_html( $mission_data['note'] ); ?></span>
+					<?php endif; ?>
+					<?php if ( $mission_data['source'] ) : ?>
+						<a class="leader-mission-source" href="<?php echo esc_url( $mission_data['source'] ); ?>" rel="noopener" target="_blank">Source</a>
+					<?php endif; ?>
+				</dd>
 			<?php endif; ?>
 
 			<?php
