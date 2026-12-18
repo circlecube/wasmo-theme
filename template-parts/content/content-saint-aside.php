@@ -159,29 +159,29 @@ $polygamy_display = $args['polygamy_display'] ?? wasmo_get_polygamy_display( $sa
 							<span class="leader-mission-meta">Later assignments:</span>
 						<?php endif; ?>
 						<ul class="leader-mission-list">
-							<?php foreach ( $mission_data['missions'] as $m ) : ?>
+							<?php foreach ( $mission_data['missions'] as $mission_row ) : ?>
 								<?php
 								$years = '';
-								if ( $m['start_year'] && $m['end_year'] && $m['start_year'] !== $m['end_year'] ) {
-									$years = $m['start_year'] . '–' . $m['end_year'];
-								} elseif ( $m['start_year'] ) {
-									$years = (string) $m['start_year'];
+								if ( $mission_row['start_year'] && $mission_row['end_year'] && $mission_row['start_year'] !== $mission_row['end_year'] ) {
+									$years = $mission_row['start_year'] . '–' . $mission_row['end_year'];
+								} elseif ( $mission_row['start_year'] ) {
+									$years = (string) $mission_row['start_year'];
 								}
 								$extras = array_filter(
 									array(
-										'proselyting' !== $m['type'] ? $m['type_label'] : '',
+										'proselyting' !== $mission_row['type'] ? $mission_row['type_label'] : '',
 										$years,
-										null !== $m['age_at_start'] ? 'age ~' . $m['age_at_start'] : '',
+										null !== $mission_row['age_at_start'] ? 'age ~' . $mission_row['age_at_start'] : '',
 									)
 								);
 								?>
 								<li>
-									<?php echo esc_html( $m['location'] ?: 'Location unknown' ); ?>
+									<?php echo esc_html( $mission_row['location'] ?: 'Location unknown' ); ?>
 									<?php if ( $extras ) : ?>
 										<span class="leader-mission-meta">(<?php echo esc_html( implode( ', ', $extras ) ); ?>)</span>
 									<?php endif; ?>
-									<?php if ( $m['note'] ) : ?>
-										<span class="leader-mission-note"><?php echo esc_html( $m['note'] ); ?></span>
+									<?php if ( $mission_row['note'] ) : ?>
+										<span class="leader-mission-note"><?php echo esc_html( $mission_row['note'] ); ?></span>
 									<?php endif; ?>
 								</li>
 							<?php endforeach; ?>

@@ -265,24 +265,22 @@ function wasmo_get_saint_missions( $saint_id ) {
 	$missions   = array();
 
 	// Rows are shown for 'did_not_serve' too (later mission-president terms, apostolic assignments).
-	{
-		$rows = get_field( 'missions', $saint_id );
-		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-			$start = ! empty( $row['start_year'] ) ? (int) $row['start_year'] : null;
-			$end   = ! empty( $row['end_year'] ) ? (int) $row['end_year'] : null;
-			$type  = ! empty( $row['type'] ) ? $row['type'] : 'proselyting';
+	$rows = get_field( 'missions', $saint_id );
+	foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+		$start = ! empty( $row['start_year'] ) ? (int) $row['start_year'] : null;
+		$end   = ! empty( $row['end_year'] ) ? (int) $row['end_year'] : null;
+		$type  = ! empty( $row['type'] ) ? $row['type'] : 'proselyting';
 
-			$missions[] = array(
-				'location'     => $row['location'] ?? '',
-				'type'         => $type,
-				'type_label'   => $type_labels[ $type ] ?? '',
-				'start_year'   => $start,
-				'end_year'     => $end,
-				// Year-only precision: age is approximate (+/- 1).
-				'age_at_start' => ( $start && $birth_year ) ? $start - $birth_year : null,
-				'note'         => $row['note'] ?? '',
-			);
-		}
+		$missions[] = array(
+			'location'     => $row['location'] ?? '',
+			'type'         => $type,
+			'type_label'   => $type_labels[ $type ] ?? '',
+			'start_year'   => $start,
+			'end_year'     => $end,
+			// Year-only precision: age is approximate (+/- 1).
+			'age_at_start' => ( $start && $birth_year ) ? $start - $birth_year : null,
+			'note'         => $row['note'] ?? '',
+		);
 	}
 
 	return array(
