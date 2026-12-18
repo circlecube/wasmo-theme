@@ -69,19 +69,15 @@ function wasmo_pre_save_profile_text( $user_id = null, $text = null ) {
 }
 
 /**
- * Build a side-by-side HTML diff table from two plain-text strings.
- * Uses word-level LCS to identify changes: removed words are highlighted red in the
- * "Before" column, added words are highlighted green in the "After" column.
+ * Diff two token lists with LCS, memory-bounded.
+ * Trims the common prefix/suffix, then runs LCS on the middle unless it exceeds a cell budget
+ * (then the middle is a single removal + addition).
  *
- * @param string $old_text Original profile text.
- * @param string $new_text Updated profile text.
- * @return string HTML <table> with before/after columns.
+ * @param array $old_tokens Old tokens.
+ * @param array $new_tokens New tokens.
+ * @return array List of array( op, token ) where op is '=', '-' or '+'.
  */
-function wasmo_build_side_by_side_diff_html( $old_text, $new_text ) {
-	// Tokenize on whitespace boundaries, keeping whitespace as tokens so spacing is preserved.
-	$old_tokens = preg_split( '/(\s+)/', trim( $old_text ), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
-	$new_tokens = preg_split( '/(\s+)/', trim( $new_text ), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
-
+function wasmo_diff_token_ops( $old_tokens, $new_tokens ) {
 	$total_old = count( $old_tokens );
 	$total_new = count( $new_tokens );
 
@@ -159,10 +155,47 @@ function wasmo_build_side_by_side_diff_html( $old_text, $new_text ) {
 		$diff[] = array( '=', $token );
 	}
 
-	// Build the before (left) and after (right) column HTML from the same diff.
+	return $diff;
+}
+
+/**
+ * Render a word-level diff op list into before/after HTML fragments.
+ *
+ * @param array $diff List of array( op, token ) where op is '=', '-' or '+'.
+ * @return array array( $left_html, $right_html ).
+ */
+function wasmo_render_diff_ops( $diff ) {
 	$left  = '';
 	$right = '';
-	foreach ( $diff as $entry ) {
+
+	// Collapse long unchanged runs to a snippet (~20 words) next to each change.
+	$keep_tokens = 40;
+	$collapsed   = array();
+	$total       = count( $diff );
+	for ( $i = 0; $i < $total; ) {
+		if ( '=' !== $diff[ $i ][0] ) {
+			$collapsed[] = $diff[ $i++ ];
+			continue;
+		}
+		$start = $i;
+		while ( $i < $total && '=' === $diff[ $i ][0] ) {
+			++$i;
+		}
+		$len = $i - $start;
+		if ( $len <= 2 * $keep_tokens + 10 ) {
+			$collapsed = array_merge( $collapsed, array_slice( $diff, $start, $len ) );
+			continue;
+		}
+		if ( $start > 0 ) {
+			$collapsed = array_merge( $collapsed, array_slice( $diff, $start, $keep_tokens ) );
+		}
+		$collapsed[] = array( '=', ' … ' );
+		if ( $i < $total ) {
+			$collapsed = array_merge( $collapsed, array_slice( $diff, $i - $keep_tokens, $keep_tokens ) );
+		}
+	}
+
+	foreach ( $collapsed as $entry ) {
 		$op      = $entry[0];
 		$token   = $entry[1];
 		$is_ws   = (bool) preg_match( '/^\s+$/', $token );
@@ -186,15 +219,152 @@ function wasmo_build_side_by_side_diff_html( $old_text, $new_text ) {
 		}
 	}
 
+	return array( $left, $right );
+}
+
+/**
+ * Diff two text blocks: sentences first (cheap), then words inside changed sentences.
+ * Keeps long paragraphs with scattered edits precise instead of hitting the LCS budget.
+ *
+ * @param string $old Old text.
+ * @param string $new New text.
+ * @return array Word-level ops, each array( op, token ).
+ */
+function wasmo_diff_text_ops( $old, $new ) {
+	$flags = PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY;
+	$words = function ( $s ) use ( $flags ) {
+		return preg_split( '/(\s+)/', $s, -1, $flags );
+	};
+	$sents = function ( $s ) use ( $flags ) {
+		return preg_split( '/(?<=[.!?])(\s+)/', $s, -1, $flags );
+	};
+
+	$ops     = array();
+	$run_old = '';
+	$run_new = '';
+	$flush   = function () use ( &$ops, &$run_old, &$run_new, $words ) {
+		if ( '' !== $run_old || '' !== $run_new ) {
+			$ops     = array_merge( $ops, wasmo_diff_token_ops( $words( $run_old ), $words( $run_new ) ) );
+			$run_old = '';
+			$run_new = '';
+		}
+	};
+
+	foreach ( wasmo_diff_token_ops( $sents( trim( $old ) ), $sents( trim( $new ) ) ) as $op ) {
+		if ( '=' === $op[0] ) {
+			$flush();
+			foreach ( $words( $op[1] ) as $w ) {
+				$ops[] = array( '=', $w );
+			}
+		} elseif ( '-' === $op[0] ) {
+			$run_old .= $op[1];
+		} else {
+			$run_new .= $op[1];
+		}
+	}
+	$flush();
+	return $ops;
+}
+
+/**
+ * Build a side-by-side HTML diff table from two plain-text strings.
+ *
+ * Diffs line by line first, then word by word inside each changed hunk, and shows
+ * only the changed hunks (with one line of context). This keeps the email focused,
+ * accurate for edits in several places, and cheap in memory on long profiles.
+ *
+ * @param string $old_text Original profile text.
+ * @param string $new_text Updated profile text.
+ * @return string HTML <table> with one before/after row per changed hunk.
+ */
+function wasmo_build_side_by_side_diff_html( $old_text, $new_text ) {
+	$old_lines = preg_split( '/\R/', trim( $old_text ) );
+	$new_lines = preg_split( '/\R/', trim( $new_text ) );
+	$line_ops  = wasmo_diff_token_ops( $old_lines, $new_lines );
+
+	// Group ops into hunks: runs of changes plus up to $context unchanged lines around them.
+	$context = 1;
+	$count   = count( $line_ops );
+	$keep    = array_fill( 0, $count, false );
+	foreach ( $line_ops as $idx => $op ) {
+		if ( '=' !== $op[0] ) {
+			for ( $k = max( 0, $idx - $context ); $k <= min( $count - 1, $idx + $context ); $k++ ) {
+				$keep[ $k ] = true;
+			}
+		}
+	}
+
+	$max_hunks = 8; // Cap the email size; the rest is summarized.
+	$rows      = '';
+	$hunks     = 0;
+	$omitted   = 0;
+	$idx       = 0;
+	while ( $idx < $count ) {
+		if ( ! $keep[ $idx ] ) {
+			++$idx;
+			continue;
+		}
+		$old_chunk = array();
+		$new_chunk = array();
+		$changed   = false;
+		$old_del   = array();
+		$new_add   = array();
+		$flush     = function () use ( &$old_del, &$new_add, &$old_chunk, &$new_chunk ) {
+			if ( $old_del || $new_add ) {
+				// Sentence- then word-level diff of the changed lines only.
+				$pair        = wasmo_render_diff_ops( wasmo_diff_text_ops( implode( "\n", $old_del ), implode( "\n", $new_add ) ) );
+				$old_chunk[] = $pair[0];
+				$new_chunk[] = $pair[1];
+				$old_del     = array();
+				$new_add     = array();
+			}
+		};
+		while ( $idx < $count && $keep[ $idx ] ) {
+			list( $op, $line ) = $line_ops[ $idx ];
+			if ( '=' === $op ) {
+				$flush();
+				$old_chunk[] = esc_html( $line );
+				$new_chunk[] = esc_html( $line );
+			} elseif ( '-' === $op ) {
+				$old_del[] = $line;
+				$changed   = true;
+			} else {
+				$new_add[] = $line;
+				$changed   = true;
+			}
+			++$idx;
+		}
+		$flush();
+
+		if ( ! $changed ) {
+			continue;
+		}
+		if ( $hunks >= $max_hunks ) {
+			++$omitted;
+			continue;
+		}
+		++$hunks;
+		$rows .= '<tr>'
+			. '<td style="background:#fff8f8;padding:12px;vertical-align:top;white-space:pre-wrap;border:1px solid #e0b4ba;">' . implode( '<br>', $old_chunk ) . '</td>'
+			. '<td style="background:#f8fff8;padding:12px;vertical-align:top;white-space:pre-wrap;border:1px solid #b2d8bb;">' . implode( '<br>', $new_chunk ) . '</td>'
+			. '</tr>';
+	}
+
+	if ( '' === $rows ) {
+		$rows = '<tr><td colspan="2" style="padding:12px;border:1px solid #ddd;">No text changes detected.</td></tr>';
+	}
+	if ( $omitted ) {
+		$rows .= '<tr><td colspan="2" style="padding:12px;border:1px solid #ddd;color:#6c757d;">'
+			. sprintf( '+ %d more changed section(s) not shown. View the profile for the full text.', $omitted )
+			. '</td></tr>';
+	}
+
 	return '<table style="width:100%;border-collapse:collapse;font-family:monospace;font-size:13px;line-height:1.6;">'
 		. '<thead><tr>'
 		. '<th style="background:#f8d7da;color:#721c24;padding:8px 12px;text-align:left;width:50%;border:1px solid #e0b4ba;">Before</th>'
 		. '<th style="background:#d4edda;color:#155724;padding:8px 12px;text-align:left;width:50%;border:1px solid #b2d8bb;">After</th>'
 		. '</tr></thead>'
-		. '<tbody><tr>'
-		. '<td style="background:#fff8f8;padding:12px;vertical-align:top;white-space:pre-wrap;border:1px solid #e0b4ba;">' . $left . '</td>'
-		. '<td style="background:#f8fff8;padding:12px;vertical-align:top;white-space:pre-wrap;border:1px solid #b2d8bb;">' . $right . '</td>'
-		. '</tr></tbody></table>';
+		. '<tbody>' . $rows . '</tbody></table>';
 }
 
 /**
