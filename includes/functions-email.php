@@ -226,11 +226,11 @@ function wasmo_render_diff_ops( $diff ) {
  * Diff two text blocks: sentences first (cheap), then words inside changed sentences.
  * Keeps long paragraphs with scattered edits precise instead of hitting the LCS budget.
  *
- * @param string $old Old text.
- * @param string $new New text.
+ * @param string $old_text Old text.
+ * @param string $new_text New text.
  * @return array Word-level ops, each array( op, token ).
  */
-function wasmo_diff_text_ops( $old, $new ) {
+function wasmo_diff_text_ops( $old_text, $new_text ) {
 	$flags = PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY;
 	$words = function ( $s ) use ( $flags ) {
 		return preg_split( '/(\s+)/', $s, -1, $flags );
@@ -250,7 +250,7 @@ function wasmo_diff_text_ops( $old, $new ) {
 		}
 	};
 
-	foreach ( wasmo_diff_token_ops( $sents( trim( $old ) ), $sents( trim( $new ) ) ) as $op ) {
+	foreach ( wasmo_diff_token_ops( $sents( trim( $old_text ) ), $sents( trim( $new_text ) ) ) as $op ) {
 		if ( '=' === $op[0] ) {
 			$flush();
 			foreach ( $words( $op[1] ) as $w ) {
@@ -288,7 +288,9 @@ function wasmo_build_side_by_side_diff_html( $old_text, $new_text ) {
 	$keep    = array_fill( 0, $count, false );
 	foreach ( $line_ops as $idx => $op ) {
 		if ( '=' !== $op[0] ) {
-			for ( $k = max( 0, $idx - $context ); $k <= min( $count - 1, $idx + $context ); $k++ ) {
+			$from = max( 0, $idx - $context );
+			$to   = min( $count - 1, $idx + $context );
+			for ( $k = $from; $k <= $to; $k++ ) {
 				$keep[ $k ] = true;
 			}
 		}
