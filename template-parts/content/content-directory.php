@@ -406,6 +406,7 @@ if ( $show_buttons && $context === 'full' ) { // main directory
 					<a class="wp-block-button__link wp-element-button" href="<?php echo esc_url( wasmo_get_random_profile_url() ); ?>" style="border-radius:100px">Random Story</a>
 				</div>
 			</div>
+			<?php get_template_part( 'template-parts/content/content', 'shelf-life-callout' ); ?>
 		</section>
 	<?php
 	get_template_part( 'template-parts/content/content', 'taxonomies' );
@@ -422,6 +423,7 @@ if ( $show_buttons && strpos( $context, 'tax-' ) === 0 ) { // taxonomy directory
 				<a class="wp-block-button__link wp-element-button" href="<?php echo esc_url( wasmo_get_random_profile_url() ); ?>" style="border-radius:100px">Random Story</a>
 			</div>
 		</div>
+		<?php get_template_part( 'template-parts/content/content', 'shelf-life-callout' ); ?>
 	</section>
 	<?php
 }

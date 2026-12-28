@@ -53,6 +53,37 @@
 	width: auto;
 }
 
+.entry .entry-content aside.shelf-life-callout {
+	align-items: center;
+	display: grid;
+	gap: 1.5rem;
+	margin: 2rem 0 0;
+	max-width: 100%;
+	padding: 1.5rem;
+}
+
+.shelf-life-callout .shelf-life-callout__image,
+.shelf-life-callout .shelf-life-callout__image img {
+	display: block;
+	height: auto;
+	width: 100%;
+}
+
+.shelf-life-callout .shelf-life-callout__title {
+	margin: 0;
+}
+
+.shelf-life-callout .shelf-life-callout__content p {
+	margin: 0.75rem 0 1rem;
+}
+
+@media only screen and (min-width: 768px) {
+
+	.entry .entry-content aside.shelf-life-callout {
+		grid-template-columns: 2fr 3fr;
+	}
+}
+
 .callout .the-directory.directory-bumper {
 	margin: 0;
 	padding: 0;
