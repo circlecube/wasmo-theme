@@ -119,6 +119,39 @@ div.lwa-modal-overlay div.lwa-modal-popup a.lwa-close-modal {
 	}
 }
 
+.shelf-life-strip {
+	background: #2b2b2b; /* matches the artwork background */
+	border-top: 4px solid var(--color-orange);
+}
+
+.shelf-life-strip .shelf-life-strip__link {
+	align-items: center;
+	color: var(--color-white);
+	display: flex;
+	gap: 1rem;
+	justify-content: center;
+	line-height: 1.4;
+	padding: 0.75rem 1rem;
+	text-decoration: none;
+}
+
+.shelf-life-strip .shelf-life-strip__link:hover,
+.shelf-life-strip .shelf-life-strip__link:focus {
+	color: var(--color-white);
+	text-decoration: underline;
+}
+
+.shelf-life-strip .shelf-life-strip__link:focus-visible {
+	outline: 2px solid var(--color-white);
+	outline-offset: -4px;
+}
+
+.shelf-life-strip .shelf-life-strip__image {
+	flex: none;
+	height: auto;
+	width: 84px;
+}
+
 .site-info {
 	text-align: center;
 }
