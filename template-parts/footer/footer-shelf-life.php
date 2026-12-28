@@ -5,8 +5,7 @@
  * @package wasmo
  */
 
-// The game uses `from` to identify where a visitor came from.
-$shelf_life_url = add_query_arg( 'from', 'footer', 'https://shelflife.wasmormon.org/' );
+$shelf_life_url = wasmo_get_shelf_life_url( 'footer' );
 ?>
 <aside class="shelf-life-strip" aria-label="Shelf Life game">
 	<a class="shelf-life-strip__link" href="<?php echo esc_url( $shelf_life_url ); ?>">
