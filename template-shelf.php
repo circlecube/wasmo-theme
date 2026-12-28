@@ -28,6 +28,7 @@ get_header();
 			<section class="entry the-questions">
 				<div class="entry-content">
 					<?php get_template_part( 'template-parts/content/content', 'tax-shelf' ); ?>
+					<?php get_template_part( 'template-parts/content/content', 'shelf-life-callout', array( 'from' => 'shelf' ) ); ?>
 				</div>
 			</section>
 		</main><!-- #main -->

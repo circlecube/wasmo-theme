@@ -385,11 +385,46 @@ function wasmo_before_after( $content ) {
 		$bottom_callout = ob_get_clean();
 	}
 
+	// Add the game link inside the bottom callout, whether it is the default or from theme options.
+	$game_link      = '<p class="shelf-life-line">How much can your shelf hold? <a href="' . esc_url( wasmo_get_shelf_life_url( 'post' ) ) . '">Play Shelf Life</a>, our free game about a very heavy shelf.</p>';
+	$bottom_callout = preg_replace( '#</aside>\s*$#', $game_link . '</aside>', $bottom_callout );
+
 	$fullcontent = $top_callout . $content . $bottom_callout;
 
 	return $fullcontent;
 }
 add_filter( 'the_content', 'wasmo_before_after' );
+
+/**
+ * Get the link to the Shelf Life game.
+ *
+ * @param string $from Placement name; the game uses `from` to identify where a visitor came from.
+ * @return string Unescaped URL.
+ */
+function wasmo_get_shelf_life_url( $from ) {
+	return add_query_arg( 'from', $from, 'https://shelflife.wasmormon.org/' );
+}
+
+/**
+ * Add the Shelf Life callout after the first profile directory block on the front page.
+ *
+ * @param string $block_content Rendered block.
+ * @return string Rendered block, with the callout appended once.
+ */
+function wasmo_front_page_shelf_life_callout( $block_content ) {
+	static $added = false;
+
+	// in_the_loop() keeps renders in the document head (e.g. for meta descriptions) from using up the one callout.
+	if ( $added || ! is_front_page() || ! in_the_loop() || ! is_main_query() ) {
+		return $block_content;
+	}
+	$added = true;
+
+	ob_start();
+	get_template_part( 'template-parts/content/content', 'shelf-life-callout', array( 'from' => 'home' ) );
+	return $block_content . ob_get_clean();
+}
+add_filter( 'render_block_wasmo/user-directory', 'wasmo_front_page_shelf_life_callout' );
 
 /**
  * Replace links in text with html links

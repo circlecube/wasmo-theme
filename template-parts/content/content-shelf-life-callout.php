@@ -2,11 +2,12 @@
 /**
  * Callout promoting Shelf Life, the wasmormon.org game.
  *
+ * Pass `from` in the template args to name the placement in the link. Defaults to 'directory'.
+ *
  * @package wasmo
  */
 
-// The game uses `from` to identify where a visitor came from.
-$shelf_life_url = add_query_arg( 'from', 'directory', 'https://shelflife.wasmormon.org/' );
+$shelf_life_url = wasmo_get_shelf_life_url( $args['from'] ?? 'directory' );
 ?>
 <aside class="callout shelf-life-callout" aria-labelledby="shelf-life-callout-title">
 	<a class="shelf-life-callout__image" href="<?php echo esc_url( $shelf_life_url ); ?>" tabindex="-1" aria-hidden="true">
